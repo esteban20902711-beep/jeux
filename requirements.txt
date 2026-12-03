@@ -1,0 +1,2 @@
+panda3d>=1.10.14
+pybullet>=3.2.6
