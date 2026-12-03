@@ -20,7 +20,7 @@ GORE_RED = (0.45, 0.03, 0.03)
 
 class Part:
     __slots__ = ('key', 'kind', 'side', 'body', 'node', 'hp', 'max_hp',
-                 'mass', 'radius', 'severed', 'joints')
+                 'mass', 'radius', 'severed', 'joints', 'soak')
 
     def __init__(self, key, kind, side, body, node, hp, mass, radius):
         self.key = key
@@ -34,12 +34,14 @@ class Part:
         self.radius = radius
         self.severed = False
         self.joints = []
+        self.soak = 0.0
 
 
 class Joint:
-    __slots__ = ('name', 'cid', 'parent', 'child', 'ap', 'ac', 'hp', 'max_hp', 'severed')
+    __slots__ = ('name', 'cids', 'parent', 'child', 'ap', 'ac', 'hp',
+                 'max_hp', 'severed')
 
-    def __init__(self, name, parent, child, ap, ac, hp, cid):
+    def __init__(self, name, parent, child, ap, ac, hp, cids):
         self.name = name
         self.parent = parent
         self.child = child
@@ -48,7 +50,7 @@ class Joint:
         self.hp = hp
         self.max_hp = hp
         self.severed = False
-        self.cid = cid
+        self.cids = cids
 
 
 class Ragdoll:
@@ -59,6 +61,7 @@ class Ragdoll:
         self.parts = {}
         self.joints = {}
         self.caps = []
+        self.tone = 1.0
         self._build(tuple(pos))
 
     def _mk_part(self, key, kind, side, shape, offset, mass, color, hp):
@@ -132,32 +135,42 @@ class Ragdoll:
                 ('box', [0.05, 0.12, 0.035]), (0.10 * sx, 0.03, 0.035), 0.35,
                 SHOE, C.PART_HP['pied'])
 
+        hinge_x = (0.03, 0, 0)
+        twist_y = (0, 0.04, 0)
         jdefs = [
-            ('taille', 'bassin', 'abdomen', (0, 0, 0.09), (0, 0, -0.10), C.JOINT_HP['taille']),
-            ('colonne', 'abdomen', 'torse', (0, 0, 0.10), (0, 0, -0.15), C.JOINT_HP['colonne']),
-            ('cou', 'torse', 'cou', (0, 0, 0.15), (0, 0, -0.08), C.JOINT_HP['cou']),
-            ('nuque', 'cou', 'tête', (0, 0, 0.08), (0, 0, -0.14), C.JOINT_HP['nuque']),
+            ('taille', 'bassin', 'abdomen', (0, 0, 0.09), (0, 0, -0.10),
+             C.JOINT_HP['taille'], twist_y),
+            ('colonne', 'abdomen', 'torse', (0, 0, 0.10), (0, 0, -0.15),
+             C.JOINT_HP['colonne'], twist_y),
+            ('cou', 'torse', 'cou', (0, 0, 0.15), (0, 0, -0.08),
+             C.JOINT_HP['cou'], twist_y),
+            ('nuque', 'cou', 'tête', (0, 0, 0.08), (0, 0, -0.14),
+             C.JOINT_HP['nuque'], twist_y),
         ]
         for side, sx in (('gauche', -1), ('droite', 1)):
             jdefs += [
                 ('épaule ' + side, 'torse', 'bras_haut_' + side,
-                 (0.17 * sx, 0, 0.10), (0, 0, 0.185), C.JOINT_HP['épaule']),
+                 (0.17 * sx, 0, 0.10), (0, 0, 0.185), C.JOINT_HP['épaule'], None),
                 ('coude ' + side, 'bras_haut_' + side, 'avant_bras_' + side,
-                 (0, 0, -0.185), (0, 0, 0.16), C.JOINT_HP['coude']),
+                 (0, 0, -0.185), (0, 0, 0.16), C.JOINT_HP['coude'], hinge_x),
                 ('poignet ' + side, 'avant_bras_' + side, 'main_' + side,
-                 (0, 0, -0.16), (0, 0, 0.08), C.JOINT_HP['poignet']),
+                 (0, 0, -0.16), (0, 0, 0.08), C.JOINT_HP['poignet'], None),
                 ('hanche ' + side, 'bassin', 'cuisse_' + side,
-                 (0.10 * sx, 0, -0.09), (0, 0, 0.225), C.JOINT_HP['hanche']),
+                 (0.10 * sx, 0, -0.09), (0, 0, 0.225), C.JOINT_HP['hanche'], None),
                 ('genou ' + side, 'cuisse_' + side, 'jambe_' + side,
-                 (0, 0, -0.225), (0, 0, 0.17), C.JOINT_HP['genou']),
+                 (0, 0, -0.225), (0, 0, 0.17), C.JOINT_HP['genou'], hinge_x),
                 ('cheville ' + side, 'jambe_' + side, 'pied_' + side,
-                 (0, 0, -0.17), (0, -0.03, 0.035), C.JOINT_HP['cheville']),
+                 (0, 0, -0.17), (0, -0.03, 0.035), C.JOINT_HP['cheville'], hinge_x),
             ]
-        for name, pa, ca, ap, ac, hp in jdefs:
+        for name, pa, ca, ap, ac, hp, offset in jdefs:
             parent = self.parts[pa]
             child = self.parts[ca]
-            cid = self.world.constraint(parent.body, ap, child.body, ac)
-            joint = Joint(name, parent, child, ap, ac, hp, cid)
+            if offset is None:
+                cids = [self.world.constraint(parent.body, ap, child.body, ac)]
+            else:
+                cids = self.world.constraint_hinge(parent.body, ap,
+                                                   child.body, ac, offset)
+            joint = Joint(name, parent, child, ap, ac, hp, cids)
             parent.joints.append(joint)
             child.joints.append(joint)
             self.joints[name] = joint
@@ -181,6 +194,7 @@ class Ragdoll:
             self.game.gore.blood_burst(hit_pos, 6, 1.4)
             return
         part.hp -= dmg
+        part.soak = min(1.0, part.soak + dmg / (2.0 * part.max_hp))
         mult = C.DAMAGE[kind]['joint_mult']
         for joint in part.joints:
             if not joint.severed:
@@ -198,11 +212,25 @@ class Ragdoll:
     def sever(self, joint):
         if joint.severed:
             return
-        self.world.remove_constraint(joint.cid)
+        for cid in joint.cids:
+            self.world.remove_constraint(cid)
         joint.severed = True
         joint.child.severed = True
         self._add_cap(joint.parent, joint.ap, joint.parent.radius)
         self._add_cap(joint.child, joint.ac, joint.child.radius)
+        stump = self.anchor_world(joint.child.body, joint.ac)
+        for part in self.parts.values():
+            if part.severed:
+                continue
+            pos, _ = self.world.pose(part.body)
+            if math.dist(pos, stump) < 0.6:
+                part.soak = min(1.0, part.soak + 0.35)
+                self._tint(part)
+        self.tone = max(C.MIN_TONE, self.tone * C.TONE_SHOCK)
+        for j in self.joints.values():
+            if not j.severed:
+                for cid in j.cids:
+                    self.world.set_joint_force(cid, C.JOINT_MAX_FORCE * self.tone)
         self.game.gore.on_sever(self, joint)
 
     def _add_cap(self, part, local, radius):
@@ -212,11 +240,21 @@ class Ragdoll:
 
     def _tint(self, part):
         ratio = clamp(1.0 - part.hp / part.max_hp, 0.0, 1.0)
-        part.node.setColorScale(1.0, 1.0 - 0.45 * ratio, 1.0 - 0.45 * ratio, 1.0)
+        soak = part.soak
+        part.node.setColorScale(1.0 - 0.5 * soak,
+                                1.0 - 0.45 * ratio - 0.55 * soak,
+                                1.0 - 0.45 * ratio - 0.55 * soak, 1.0)
 
-    def update(self):
+    def update(self, dt):
         for part in self.parts.values():
             self._sync(part.body, part.node, (0, 0, 0))
+            if part.soak > 0.35:
+                pos, _ = self.world.pose(part.body)
+                if pos[2] < 0.25:
+                    vel = self.world.velocity(part.body)[0]
+                    speed = (vel[0] ** 2 + vel[1] ** 2 + vel[2] ** 2) ** 0.5
+                    if speed < 0.6 and random.random() < dt * 1.5:
+                        self.game.pools.add_pool(pos[0], pos[1], 0.12 * part.soak)
         for body, local, node in self.caps:
             self._sync(body, node, local)
 

@@ -13,6 +13,7 @@ from panda3d.core import (AmbientLight, DirectionalLight, Vec3, Vec4, Point2,
 import pybullet as p
 
 import config as C
+import sounds
 from world import PhysicsWorld
 from ragdoll import Ragdoll
 from particles import ParticleSystem
@@ -83,7 +84,11 @@ class Game(ShowBase):
         self.sparks = ParticleSystem(self.render, 700, gravity=-7.0, drag=0.5,
                                      thickness=4, color=(1.0, 0.6, 0.18),
                                      life_default=0.5, additive=True)
+        self.smoke = ParticleSystem(self.render, 500, gravity=0.9, drag=1.5,
+                                    thickness=13, color=(0.30, 0.28, 0.28),
+                                    life_default=2.6)
         self.gore = GoreManager(self)
+        self._init_audio()
 
         self.sword_t = -1.0
         self.gun_recoil = 0.0
@@ -216,6 +221,27 @@ class Game(ShowBase):
     def _blood_on_floor(self, pt):
         self.pools.add_pool(pt[0], pt[1], 0.7)
 
+    def _init_audio(self):
+        self.sounds = {}
+        try:
+            for name, path in sounds.generate_all().items():
+                sfx = self.loader.loadSfx(path)
+                if sfx is not None:
+                    self.sounds[name] = sfx
+        except Exception:
+            self.sounds = {}
+
+    def play(self, name, volume=1.0):
+        sfx = self.sounds.get(name)
+        if sfx is None:
+            return
+        try:
+            sfx.setPlayRate(random.uniform(0.88, 1.12))
+            sfx.setVolume(volume)
+            sfx.play()
+        except Exception:
+            pass
+
     def mouse_ray(self):
         mw = self.mouseWatcherNode
         if mw is None or not mw.hasMouse():
@@ -236,6 +262,7 @@ class Game(ShowBase):
             return
         self.cd_slash = C.SLASH_CD
         self.sword_t = 0.0
+        self.play('whoosh', 0.7)
         ray = self.mouse_ray()
         if ray is None:
             return
@@ -251,6 +278,7 @@ class Game(ShowBase):
         _, rd, part, mass = info
         dmg = C.DAMAGE['slash']['base'] + random.uniform(0, C.DAMAGE['slash']['jitter'])
         rd.apply_damage(part, dmg, 'slash', hit['pos'])
+        self.play('squish', 0.8)
         self.world.impulse(hit['body'], scale3(direction, 2.5), mass)
         self.gore.blood_burst(hit['pos'], 26, 3.6)
         for _ in range(10):
@@ -262,6 +290,7 @@ class Game(ShowBase):
             return
         self.cd_gun = C.GUN_CD
         self.gun_recoil = 0.07
+        self.play('shot', 0.9)
         ray = self.mouse_ray()
         if ray is None:
             return
@@ -281,6 +310,7 @@ class Game(ShowBase):
         rd.apply_damage(part, dmg, 'pierce', hit['pos'])
         self.world.impulse(hit['body'], scale3(direction, 2.0), mass)
         self.gore.blood_burst(hit['pos'], 14, 2.6)
+        self.play('squish', 0.6)
 
     def punch(self):
         if self.cd_punch > 0:
@@ -303,6 +333,7 @@ class Game(ShowBase):
         rd.apply_damage(part, dmg, 'blunt', hit['pos'])
         self.world.impulse(hit['body'], scale3(direction, C.DAMAGE['blunt']['impulse']),
                            mass, spin_at=hit['pos'])
+        self.play('thud', 0.85)
         if part.kind == 'tête' and random.random() < C.BLUNT_DECAP_CHANCE:
             joint = rd.joints.get('nuque') or rd.joints.get('cou')
             if joint is not None and not joint.severed:
@@ -333,6 +364,15 @@ class Game(ShowBase):
                 strength=C.EXPLOSION_STRENGTH):
         self.shake = min(1.0, self.shake + 0.8)
         self.flash_a = 0.55
+        self.play('boom', 1.0)
+        for _ in range(C.SMOKE_PUFFS):
+            self.smoke.spawn((center[0] + random.uniform(-0.3, 0.3),
+                              center[1] + random.uniform(-0.3, 0.3),
+                              center[2] + random.uniform(0, 0.4)),
+                             (random.uniform(-0.8, 0.8), random.uniform(-0.8, 0.8),
+                              random.uniform(0.4, 1.6)),
+                             life=random.uniform(1.6, 3.2),
+                             color=(random.uniform(0.2, 0.38),) * 3)
         for _ in range(90):
             vel = (random.uniform(-1, 1) * 6, random.uniform(-1, 1) * 6,
                    random.uniform(0.5, 1.5) * 6)
@@ -577,12 +617,13 @@ class Game(ShowBase):
         self._h_was = self.keys.get('h')
         self.world.step(dt)
         for rd in self.ragdolls:
-            rd.update()
+            rd.update(dt)
         self._update_props()
         self.gore.update(dt)
         self.blood.update(dt)
         self.mist.update(dt)
         self.sparks.update(dt)
+        self.smoke.update(dt)
         self._update_weapons(dt)
         self._update_grenades(dt)
         self._update_gibs(dt)

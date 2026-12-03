@@ -74,6 +74,13 @@ détache réellement), des **moignons** apparaissent des deux côtés, du **sang
 en jet pulsé pendant ~2 s puis suinte, des **gibs** (fragments) sont projetés, et les
 particules de sang qui touchent le sol créent des **flaques** qui s'élargissent.
 
+### Son procédural
+
+Aucun fichier audio n'est fourni : les 5 effets (sifflement d'épée, bruit « squish »
+de chair, impact sourd, détonation, explosion grave) sont **synthétisés au premier
+lancement** dans `.sounds/`, puis joués par le moteur audio de Panda3D. Sans carte
+son, le jeu fonctionne quand même.
+
 Les détails complets (architecture, physique, réglages) sont dans **`GUIDE.md`**.
 
 ---

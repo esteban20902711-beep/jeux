@@ -92,6 +92,16 @@ class PhysicsWorld:
         p.changeConstraint(cid, maxForce=max_force)
         return cid
 
+    def constraint_hinge(self, body_a, pivot_a, body_b, pivot_b, offset,
+                         max_force=C.JOINT_MAX_FORCE):
+        cids = [self.constraint(body_a, pivot_a, body_b, pivot_b, max_force),
+                self.constraint(body_a, add3(pivot_a, offset),
+                                body_b, add3(pivot_b, offset), max_force)]
+        return cids
+
+    def set_joint_force(self, cid, force):
+        p.changeConstraint(cid, maxForce=force)
+
     def remove_constraint(self, cid):
         p.removeConstraint(cid)
 

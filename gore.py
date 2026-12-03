@@ -38,6 +38,7 @@ class GoreManager:
         self._acc = 0.0
 
     def on_sever(self, ragdoll, joint):
+        self.game.play('squish', 1.0)
         child = joint.child
         parent = joint.parent
         wpos = ragdoll.anchor_world(child.body, joint.ac)

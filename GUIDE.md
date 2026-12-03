@@ -54,10 +54,39 @@ trivial : **supprimer la contrainte = couper le membre**, sans reconstruire quoi
 soit. Les deux morceaux continuent leur vie physique (le bras tombe au sol, le corps
 s'écroule).
 
-Stabilité : `numSolverIterations=150`, amortissement linéaire 0.1 / angulaire 0.2,
+Stabilité : `numSolverIterations=100`, amortissement linéaire 0.1 / angulaire 0.2,
 collisions désactivées entre parties directement reliées (`disable_pair`) pour éviter
-les vibrations aux articulations. Testé : étirement d'articulation ≤ 7 cm même en
-arrachant la tête à 30 m/s.
+les vibrations aux articulations. Testé : étirement d'articulation ≤ 3 mm même avec
+8 corps à l'écran.
+
+### Articulations anatomiques (réalisme)
+
+Les rotules simples ne suffisent pas : un coude de rotule peut « vriller » dans tous
+les sens. Le jeu utilise donc deux types d'articulations :
+
+- **Rotule (1 contrainte POINT2POINT)** : épaules, hanches, poignets — rotation libre.
+- **Charnière (2 contraintes POINT2POINT légèrement décalées)** : coudes, genoux,
+  chevilles — les deux points verrouillent l'axe : le membre ne peut plus que plier
+  autour de l'articulation, comme une vraie charnière. Torsion résiduelle mesurée :
+  2-3°.
+- **Anti-torsion (2 contraintes décalées sur l'axe avant-arrière)** : cou, nuque,
+  taille, colonne — hocher/incliner la tête est possible, la vrille est bloquée.
+
+Sectionner une charnière supprime ses **2 contraintes d'un coup**.
+
+### Tonus musculaire
+
+Un corps vivant a du tonus (`JOINT_MAX_FORCE`). Chaque section traumatise le corps :
+le tonus chute de 30 % (`TONE_SHOCK`) et toutes les articulations restantes deviennent
+plus molles (force maximale réduite), jusqu'à un plancher (`MIN_TONE = 0.3`). Un corps
+très mutilé s'effondre de façon molle, comme un corps sans vie.
+
+### Imprégnation par le sang
+
+Chaque partie touchée accumule une « imprégnation » (`part.soak`) proportionnelle aux
+dégâts ; les parties proches d'un moignon fraîchement sectionné se tachent aussi. La
+teinte 3D fonce vers le rouge sombre en conséquence. Une partie trempée (> 0.35) qui
+repose au sol laisse s'écouler une flaque qui s'élargit lentement.
 
 ---
 
