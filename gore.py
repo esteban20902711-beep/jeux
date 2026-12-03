@@ -52,9 +52,12 @@ class GoreManager:
         self.blood_burst(wpos, 40, 4.0)
         self.game.spawn_gibs(wpos, 4)
         score = C.SCORE_SEVER
-        if joint.name == 'cou':
+        if joint.name == 'nuque':
             self.game.add_msg('DÉCAPITATION !')
             score = C.SCORE_DECAP
+        elif joint.name == 'cou':
+            self.game.add_msg('Cou tranché !')
+            score = 40
         else:
             self.game.add_msg(joint.name.capitalize() + ' sectionné(e) !')
         self.game.add_score(score)

@@ -10,8 +10,11 @@ from putil import qrot, add3, sub3, scale3, norm3, clamp
 
 SKIN = (0.82, 0.66, 0.54)
 SHIRT = (0.78, 0.80, 0.84)
+SHIRT2 = (0.70, 0.74, 0.80)
 PANTS = (0.23, 0.26, 0.42)
-SHOE = (0.14, 0.14, 0.16)
+SHOE = (0.12, 0.12, 0.14)
+HAIR = (0.16, 0.10, 0.07)
+EYE = (0.05, 0.05, 0.08)
 GORE_RED = (0.45, 0.03, 0.03)
 
 
@@ -77,53 +80,80 @@ class Ragdoll:
         part = Part(key, kind, side, body, node, hp, mass, radius)
         self.parts[key] = part
         self.game.registry[body] = ('part', self, part, mass)
+        return part
 
     def _build(self, origin):
         self._origin = origin
-        self._janchors = {
-            'colonne': ((0, 0, 0.10), (0, 0, -0.18)),
-            'cou': ((0, 0, 0.18), (0, 0, -0.14)),
-            'épaule gauche': ((-0.17, 0, 0.10), (0, 0, 0.185)),
-            'épaule droite': ((0.17, 0, 0.10), (0, 0, 0.185)),
-            'coude gauche': ((0, 0, -0.185), (0, 0, 0.17)),
-            'coude droite': ((0, 0, -0.185), (0, 0, 0.17)),
-            'hanche gauche': ((-0.10, 0, -0.09), (0, 0, 0.225)),
-            'hanche droite': ((0.10, 0, -0.09), (0, 0, 0.225)),
-            'genou gauche': ((0, 0, -0.225), (0, 0, 0.20)),
-            'genou droite': ((0, 0, -0.225), (0, 0, 0.20)),
-        }
-        self._mk_part('bassin', 'bassin', None, ('box', [0.15, 0.10, 0.09]),
-                      (0, 0, 1.02), 2.2, PANTS, C.PART_HP['bassin'])
-        self._mk_part('torse', 'torse', None, ('box', [0.17, 0.11, 0.17]),
-                      (0, 0, 1.30), 3.5, SHIRT, C.PART_HP['torse'])
-        self._mk_part('tête', 'tête', None, ('sph', 0.13),
-                      (0, 0, 1.62), 1.2, SKIN, C.PART_HP['tête'])
+        parts = {}
+        parts['bassin'] = self._mk_part('bassin', 'bassin', None,
+                                        ('box', [0.15, 0.10, 0.09]),
+                                        (0, 0, 0.95), 2.2, PANTS,
+                                        C.PART_HP['bassin'])
+        parts['abdomen'] = self._mk_part('abdomen', 'abdomen', None,
+                                         ('box', [0.14, 0.10, 0.10]),
+                                         (0, 0, 1.14), 2.5, SHIRT2,
+                                         C.PART_HP['abdomen'])
+        parts['torse'] = self._mk_part('torse', 'torse', None,
+                                       ('box', [0.17, 0.11, 0.15]),
+                                       (0, 0, 1.39), 4.0, SHIRT,
+                                       C.PART_HP['torse'])
+        parts['cou'] = self._mk_part('cou', 'cou', None,
+                                     ('cap', 0.05, 0.06),
+                                     (0, 0, 1.62), 0.3, SKIN,
+                                     C.PART_HP['cou'])
+        parts['tête'] = self._mk_part('tête', 'tête', None,
+                                      ('sph', 0.13),
+                                      (0, 0, 1.84), 1.2, SKIN,
+                                      C.PART_HP['tête'])
+        self._dress_head(parts['tête'])
         for side, sx in (('gauche', -1), ('droite', 1)):
-            self._mk_part('bras_haut_' + side, 'bras haut', side,
-                          ('cap', 0.055, 0.26), (0.29 * sx, 0, 1.215), 0.9,
-                          SKIN, C.PART_HP['bras haut'])
-            self._mk_part('avant_bras_' + side, 'avant-bras', side,
-                          ('cap', 0.05, 0.24), (0.29 * sx, 0, 0.86), 0.7,
-                          SKIN, C.PART_HP['avant-bras'])
-            self._mk_part('cuisse_' + side, 'cuisse', side,
-                          ('cap', 0.075, 0.30), (0.10 * sx, 0, 0.615), 1.3,
-                          PANTS, C.PART_HP['cuisse'])
-            self._mk_part('jambe_' + side, 'jambe', side,
-                          ('cap', 0.06, 0.28), (0.10 * sx, 0, 0.19), 0.9,
-                          SHOE, C.PART_HP['jambe'])
-        for name, pa, ca, hp in [
-            ('colonne', 'bassin', 'torse', C.JOINT_HP['colonne']),
-            ('cou', 'torse', 'tête', C.JOINT_HP['cou']),
-            ('épaule gauche', 'torse', 'bras_haut_gauche', C.JOINT_HP['épaule']),
-            ('coude gauche', 'bras_haut_gauche', 'avant_bras_gauche', C.JOINT_HP['coude']),
-            ('épaule droite', 'torse', 'bras_haut_droite', C.JOINT_HP['épaule']),
-            ('coude droite', 'bras_haut_droite', 'avant_bras_droite', C.JOINT_HP['coude']),
-            ('hanche gauche', 'bassin', 'cuisse_gauche', C.JOINT_HP['hanche']),
-            ('genou gauche', 'cuisse_gauche', 'jambe_gauche', C.JOINT_HP['genou']),
-            ('hanche droite', 'bassin', 'cuisse_droite', C.JOINT_HP['hanche']),
-            ('genou droite', 'cuisse_droite', 'jambe_droite', C.JOINT_HP['genou']),
-        ]:
-            ap, ac = self._janchors[name]
+            parts['bras_haut_' + side] = self._mk_part(
+                'bras_haut_' + side, 'bras haut', side,
+                ('cap', 0.055, 0.26), (0.17 * sx, 0, 1.305), 0.9,
+                SHIRT, C.PART_HP['bras haut'])
+            parts['avant_bras_' + side] = self._mk_part(
+                'avant_bras_' + side, 'avant-bras', side,
+                ('cap', 0.05, 0.22), (0.17 * sx, 0, 0.96), 0.6,
+                SKIN, C.PART_HP['avant-bras'])
+            parts['main_' + side] = self._mk_part(
+                'main_' + side, 'main', side,
+                ('box', [0.04, 0.025, 0.08]), (0.17 * sx, 0, 0.72), 0.25,
+                SKIN, C.PART_HP['main'])
+            parts['cuisse_' + side] = self._mk_part(
+                'cuisse_' + side, 'cuisse', side,
+                ('cap', 0.075, 0.30), (0.10 * sx, 0, 0.635), 1.3,
+                PANTS, C.PART_HP['cuisse'])
+            parts['jambe_' + side] = self._mk_part(
+                'jambe_' + side, 'jambe', side,
+                ('cap', 0.06, 0.22), (0.10 * sx, 0, 0.24), 0.8,
+                SKIN, C.PART_HP['jambe'])
+            parts['pied_' + side] = self._mk_part(
+                'pied_' + side, 'pied', side,
+                ('box', [0.05, 0.12, 0.035]), (0.10 * sx, 0.03, 0.035), 0.35,
+                SHOE, C.PART_HP['pied'])
+
+        jdefs = [
+            ('taille', 'bassin', 'abdomen', (0, 0, 0.09), (0, 0, -0.10), C.JOINT_HP['taille']),
+            ('colonne', 'abdomen', 'torse', (0, 0, 0.10), (0, 0, -0.15), C.JOINT_HP['colonne']),
+            ('cou', 'torse', 'cou', (0, 0, 0.15), (0, 0, -0.08), C.JOINT_HP['cou']),
+            ('nuque', 'cou', 'tête', (0, 0, 0.08), (0, 0, -0.14), C.JOINT_HP['nuque']),
+        ]
+        for side, sx in (('gauche', -1), ('droite', 1)):
+            jdefs += [
+                ('épaule ' + side, 'torse', 'bras_haut_' + side,
+                 (0.17 * sx, 0, 0.10), (0, 0, 0.185), C.JOINT_HP['épaule']),
+                ('coude ' + side, 'bras_haut_' + side, 'avant_bras_' + side,
+                 (0, 0, -0.185), (0, 0, 0.16), C.JOINT_HP['coude']),
+                ('poignet ' + side, 'avant_bras_' + side, 'main_' + side,
+                 (0, 0, -0.16), (0, 0, 0.08), C.JOINT_HP['poignet']),
+                ('hanche ' + side, 'bassin', 'cuisse_' + side,
+                 (0.10 * sx, 0, -0.09), (0, 0, 0.225), C.JOINT_HP['hanche']),
+                ('genou ' + side, 'cuisse_' + side, 'jambe_' + side,
+                 (0, 0, -0.225), (0, 0, 0.17), C.JOINT_HP['genou']),
+                ('cheville ' + side, 'jambe_' + side, 'pied_' + side,
+                 (0, 0, -0.17), (0, -0.03, 0.035), C.JOINT_HP['cheville']),
+            ]
+        for name, pa, ca, ap, ac, hp in jdefs:
             parent = self.parts[pa]
             child = self.parts[ca]
             cid = self.world.constraint(parent.body, ap, child.body, ac)
@@ -132,6 +162,15 @@ class Ragdoll:
             child.joints.append(joint)
             self.joints[name] = joint
             self.world.disable_pair(parent.body, child.body)
+
+    def _dress_head(self, part):
+        hair = make_sphere(0.135, HAIR, rings=6, segs=8, stretch_z=0.7)
+        hair.reparentTo(part.node)
+        hair.setPos(0, -0.005, 0.045)
+        for ex in (-0.045, 0.045):
+            eye = make_sphere(0.018, EYE, rings=4, segs=6, stretch_z=0.6)
+            eye.reparentTo(part.node)
+            eye.setPos(ex, 0.115, 0.02)
 
     def anchor_world(self, body, local):
         pos, quat = self.world.pose(body)

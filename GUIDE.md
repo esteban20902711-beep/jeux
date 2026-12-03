@@ -34,18 +34,20 @@ grenades, caméra et HUD.
 
 ## 2. Le ragdoll (ragdoll.py)
 
-Le corps est composé de **11 corps rigides indépendants** dans Bullet :
+Le corps est composé de **17 corps rigides indépendants** dans Bullet :
 
 ```
-tête (sphère r=0.13)
-torse (boîte)          bassin (boîte)
-bras haut G/D (capsule)   avant-bras G/D (capsule)
-cuisse G/D (capsule)      jambe G/D (capsule)
+tête (sphère r=0.13, avec cheveux et yeux)
+cou (capsule)          torse (boîte, chemise)     abdomen (boîte, t-shirt)
+bassin (boîte, pantalon)
+bras haut G/D (capsule)   avant-bras G/D (capsule)   main G/D (boîte)
+cuisse G/D (capsule)      jambe G/D (capsule)        pied G/D (boîte, chaussure)
 ```
 
-Ils sont reliés par des **contraintes POINT2POINT** (articulations à rotule) : chaque
+Ils sont reliés par **16 contraintes POINT2POINT** (articulations à rotule) : chaque
 contrainte accroche un point local du parent sur un point local de l'enfant, exactement
-à la position anatomique de l'articulation (ex. l'épaule : côté du torse ↔ haut du bras).
+à la position anatomique de l'articulation (ex. l'épaule : côté du torse ↔ haut du bras ;
+la cheville : bas du tibia ↔ haut du pied décalé vers l'avant).
 
 **Pourquoi des corps séparés et pas un « multibody » ?** Parce que démembrement devient
 trivial : **supprimer la contrainte = couper le membre**, sans reconstruire quoi que ce
@@ -63,9 +65,10 @@ arrachant la tête à 30 m/s.
 
 Dans `config.py` :
 
-- `PART_HP` : PV par **partie** (tête 60, torse 250, cuisse 100…).
-- `JOINT_HP` : PV par **articulation** (cou 75, épaule 65, coude 50, hanche 110, genou 85,
-  colonne 220).
+- `PART_HP` : PV par **partie** (tête 60, torse 220, abdomen 160, cuisse 100, main 30,
+  pied 35…).
+- `JOINT_HP` : PV par **articulation** (nuque 45, cou 50, épaule 65, coude 50,
+  poignet 30, hanche 110, genou 85, cheville 35, taille 140, colonne 120).
 - `DAMAGE` : par **type d'attaque** → dégâts de base, part d'aléatoire, multiplicateur
   appliqué aux PV d'articulation, impulsion de recul.
 
@@ -74,7 +77,8 @@ Dans `config.py` :
 1. Les PV de la **partie touchée** baissent (sa teinte 3D rougit progressivement).
 2. Les PV de **toutes ses articulations** baissent (× `joint_mult` — une épée coupe 1.5×
    plus vite qu'un poing).
-3. Si une articulation atteint 0 PV → **`sever()`** :
+3. Si une articulation atteint 0 PV → **`sever()`** (couper la nuque = décapitation,
+   un poignet = main arrachée, la taille = corps coupé en deux…) :
    - `removeConstraint()` : la physique lâche réellement le membre ;
    - deux **moignons** rouges (demi-sphères) sont collés de part et d'autre ;
    - `GoreManager.on_sever()` lance 2 **jets de sang** (un par moignon) ;

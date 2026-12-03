@@ -9,21 +9,29 @@ BODY_ANG_DAMP = 0.2
 
 PART_HP = {
     'tête': 60.0,
-    'torse': 250.0,
-    'bassin': 250.0,
+    'cou': 40.0,
+    'torse': 220.0,
+    'abdomen': 160.0,
+    'bassin': 220.0,
     'bras haut': 70.0,
     'avant-bras': 55.0,
+    'main': 30.0,
     'cuisse': 100.0,
-    'jambe': 80.0,
+    'jambe': 70.0,
+    'pied': 35.0,
 }
 
 JOINT_HP = {
-    'cou': 75.0,
-    'colonne': 220.0,
+    'nuque': 45.0,
+    'cou': 50.0,
+    'colonne': 120.0,
+    'taille': 140.0,
     'épaule': 65.0,
     'coude': 50.0,
+    'poignet': 30.0,
     'hanche': 110.0,
     'genou': 85.0,
+    'cheville': 35.0,
 }
 
 DAMAGE = {

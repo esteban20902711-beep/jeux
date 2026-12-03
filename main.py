@@ -303,10 +303,11 @@ class Game(ShowBase):
         rd.apply_damage(part, dmg, 'blunt', hit['pos'])
         self.world.impulse(hit['body'], scale3(direction, C.DAMAGE['blunt']['impulse']),
                            mass, spin_at=hit['pos'])
-        if part.kind == 'tête' and not rd.joints['cou'].severed \
-                and random.random() < C.BLUNT_DECAP_CHANCE:
-            rd.sever(rd.joints['cou'])
-            self.add_msg('Coup fatal !')
+        if part.kind == 'tête' and random.random() < C.BLUNT_DECAP_CHANCE:
+            joint = rd.joints.get('nuque') or rd.joints.get('cou')
+            if joint is not None and not joint.severed:
+                rd.sever(joint)
+                self.add_msg('Coup fatal !')
         else:
             self.gore.blood_burst(hit['pos'], 8, 1.8)
 
